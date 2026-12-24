@@ -1,0 +1,11 @@
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+const executable = process.platform === 'win32' ? 'cmd.exe' : 'npm';
+const args = process.platform === 'win32' ? ['/d', '/s', '/c', 'npm exec -- supabase status -o env'] : ['exec', '--', 'supabase', 'status', '-o', 'env'];
+const output = execFileSync(executable, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+const entries = Object.fromEntries(output.split(/\r?\n/).map(line => line.match(/^([A-Z_]+)="?([^"]*?)"?$/)).filter(Boolean).map(([, key, value]) => [key, value]));
+const url = entries.API_URL;
+const publishable = entries.PUBLISHABLE_KEY ?? entries.ANON_KEY;
+const secret = entries.SECRET_KEY ?? entries.SERVICE_ROLE_KEY;
+if (!url || !['127.0.0.1', 'localhost'].includes(new URL(url).hostname) || !publishable || !secret) throw new Error('Supabase local no disponible');
+writeFileSync('.env.test.local', ['NEXT_PUBLIC_SUPABASE_URL=' + url, 'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=' + publishable, 'SUPABASE_SECRET_KEY=' + secret, 'APP_ENV=test'].join('\n') + '\n');

@@ -1,0 +1,9 @@
+@import "tailwindcss";
+:root { color-scheme: light; background: #f5f6f8; color: #111827; font-family: Arial, Helvetica, sans-serif; font-synthesis: none; text-rendering: optimizeLegibility; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+.page { display: grid; min-height: 100vh; place-items: center; padding: 2rem; }
+.welcome { width: min(100%, 42rem); padding: clamp(1.5rem, 5vw, 3.5rem); border: 1px solid #e5e7eb; border-radius: 1rem; background: #fff; box-shadow: 0 16px 48px rgb(17 24 39 / 6%); }
+.eyebrow { margin: 0 0 1rem; color: #9a3f00; font-size: .75rem; font-weight: 700; letter-spacing: .12em; }
+h1 { margin: 0; font-size: clamp(2.5rem, 8vw, 4rem); letter-spacing: -.05em; }
+.description { max-width: 34rem; margin: 1rem 0 0; color: #4b5563; font-size: 1.125rem; line-height: 1.6; }

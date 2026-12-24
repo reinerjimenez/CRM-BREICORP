@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run lint)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run build)",
+      "Bash(npm run test:unit:*)",
+      "Bash(npm run test:e2e:*)"
+    ],
+    "ask": [
+      "Bash(npm run db:reset:*)",
+      "Bash(npm run db:start:*)",
+      "Bash(npm run test:db:*)",
+      "Bash(npm install:*)",
+      "Bash(npm run db:env:*)"
+    ],
+    "deny": []
+  }
+}

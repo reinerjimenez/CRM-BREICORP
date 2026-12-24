@@ -1,0 +1,1 @@
+-- Semillas exclusivamente ficticias. Añadir fixtures durante cada paso.

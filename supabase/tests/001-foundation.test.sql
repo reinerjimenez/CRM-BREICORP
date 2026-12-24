@@ -1,0 +1,12 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select plan(7);
+select has_table('public', 'companies', 'companies exists');
+select has_table('public', 'departments', 'departments exists');
+select ok((select relrowsecurity from pg_class where oid = 'public.companies'::regclass), 'companies RLS');
+select ok((select relrowsecurity from pg_class where oid = 'public.departments'::regclass), 'departments RLS');
+select throws_ok($$insert into public.departments(company_id,name) values ('00000000-0000-0000-0000-000000000001','Prueba')$$, '23503');
+select ok(not has_table_privilege('anon', 'public.companies', 'SELECT'), 'anon cannot read companies');
+select ok(not has_table_privilege('anon', 'public.departments', 'SELECT'), 'anon cannot read departments');
+select * from finish();
+rollback;
