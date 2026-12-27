@@ -49,7 +49,7 @@
       "supabase/migrations/202612220001_foundation.sql",
       "supabase/tests/001-foundation.test.sql"
     ],
-    "status": "in_progress"
+    "status": "done"
   },
   {
     "id": "E1-T3",
@@ -84,7 +84,7 @@
       "tests/integration/identity.test.ts",
       "src/app/api/documents/[id]/route.ts"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E2-T1",
@@ -111,7 +111,7 @@
       "tests/integration/crm.test.ts",
       "supabase/tests/0003-crm.test.sql"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E3-T1",
@@ -139,7 +139,7 @@
       "tests/integration/treasury.test.ts",
       "supabase/tests/0004-treasury.test.sql"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E3-T2",
@@ -167,7 +167,7 @@
       "tests/integration/accounting.test.ts",
       "supabase/tests/0005-accounting.test.sql"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E3-T3",
@@ -195,7 +195,7 @@
       "tests/integration/tax.test.ts",
       "supabase/tests/0006-tax.test.sql"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E4-T1",
@@ -224,7 +224,7 @@
       "tests/integration/tariffs.test.ts",
       "supabase/tests/0007-tariffs.test.sql"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E4-T2",
@@ -253,7 +253,7 @@
       "tests/integration/loan-applications.test.ts",
       "supabase/tests/0008-loan_applications.test.sql"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E4-T3",
@@ -281,7 +281,7 @@
       "tests/integration/loans.test.ts",
       "supabase/tests/0009-loans.test.sql"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E4-T4",
@@ -311,7 +311,7 @@
       "tests/integration/loan-payments.test.ts",
       "supabase/tests/0010-loan_payments.test.sql"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E5-T1",
@@ -339,7 +339,7 @@
       "tests/integration/saas.test.ts",
       "supabase/tests/0011-saas.test.sql"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E5-T2",
@@ -369,7 +369,7 @@
       "tests/integration/projects-services.test.ts",
       "supabase/tests/0012-projects_services.test.sql"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E6-T1",
@@ -386,21 +386,28 @@
       "CUANDO un asesor interno o externo se autentica, EL SISTEMA DEBERÁ permitir únicamente prospectos, créditos y comisiones asignados y acciones autorizadas."
     ],
     "verify": [
-      "npm run db:reset",
-      "npm run test:db",
+      "npm run test:db (local incremental; no db:reset)",
       "npm run test:unit -- tests/integration/portal.test.ts",
-      "npm run test:e2e -- tests/e2e/portal.spec.ts"
+      "npm run test:e2e -- tests/e2e/portal.spec.ts",
+      "npm run typecheck",
+      "npm run lint",
+      "npm run build"
     ],
     "checkpoint": "step-14-portal",
     "files": [
-      "supabase/migrations/202612220013_portal.sql",
-      "src/modules/portal/**",
-      "src/app/(portal)/portal/capital/**",
+      "supabase/migrations/20261226007000_capital_portal_identity_requests.sql",
+      "supabase/migrations/20261226007100_fix_capital_portal_contract_rls.sql",
+      "src/modules/portal/actions.ts",
+      "src/app/(portal)/portal/page.tsx",
+      "src/app/(internal)/capital/identidades/page.tsx",
+      "src/app/(internal)/layout.tsx",
       "tests/integration/portal.test.ts",
       "tests/e2e/portal.spec.ts",
-      "supabase/tests/0013-portal.test.sql"
+      "supabase/tests/0017-capital-portal.test.sql",
+      "src/app/(internal)/capital/comisiones/page.tsx",
+      "playwright.config.ts"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E6-T2",
@@ -416,20 +423,26 @@
       "CUANDO se asignan participaciones simultáneamente, EL SISTEMA DEBERÁ impedir superar el importe objetivo y preservar trazabilidad de aprobación."
     ],
     "verify": [
-      "npm run db:reset",
-      "npm run test:db",
-      "npm run test:unit -- tests/integration/marketplace.test.ts"
+      "npm run test:db (Supabase local incremental; no db:reset; requiere autorizacion especifica)",
+      "npm run test:unit -- tests/integration/marketplace.test.ts",
+      "npm run test:e2e -- tests/e2e/portal.spec.ts",
+      "npm run typecheck",
+      "npm run lint",
+      "npm run build"
     ],
     "checkpoint": "step-15-marketplace",
     "files": [
-      "supabase/migrations/202612220014_opportunities.sql",
-      "src/modules/capital/marketplace/**",
-      "src/app/(internal)/capital/oportunidades/**",
-      "src/app/(portal)/portal/capital/oportunidades/**",
+      "supabase/migrations/20261226008000_capital_opportunity_marketplace.sql",
+      "src/modules/capital/marketplace/actions.ts",
+      "src/app/(internal)/capital/oportunidades/page.tsx",
+      "src/app/(portal)/portal/capital/oportunidades/page.tsx",
+      "src/app/(internal)/layout.tsx",
+      "src/app/(portal)/layout.tsx",
       "tests/integration/marketplace.test.ts",
-      "supabase/tests/0014-opportunities.test.sql"
+      "tests/e2e/portal.spec.ts",
+      "supabase/tests/0018-capital-marketplace.test.sql"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E7-T1",
@@ -449,21 +462,27 @@
       "CUANDO vence una obligación o renovación, EL SISTEMA DEBERÁ mostrar una alerta propia con importe/estado y responsable, sin duplicaciones."
     ],
     "verify": [
-      "npm run db:reset",
-      "npm run test:db",
-      "npm run test:unit -- tests/integration/reports.test.ts"
+      "npm run test:db (Supabase local incremental, sin db:reset y con autorización específica)",
+      "npm run test:unit -- tests/integration/reports.test.ts",
+      "npm run test:e2e -- tests/e2e/reports.spec.ts",
+      "npm run typecheck",
+      "npm run lint",
+      "npm run build"
     ],
     "checkpoint": "step-16-reports",
     "files": [
-      "supabase/migrations/202612220015_reporting.sql",
+      "supabase/migrations/20261226200726_reports_alerts_indexes.sql",
       "src/modules/reports/**",
       "src/app/(internal)/reportes/**",
+      "src/app/(internal)/layout.tsx",
+      "src/app/globals.css",
       "src/modules/notifications/**",
       "tests/integration/reports.test.ts",
-      "supabase/tests/0015-reporting.test.sql",
+      "tests/e2e/reports.spec.ts",
+      "supabase/tests/0019-reports-alerts.test.sql",
       "src/app/api/reports/[report]/route.ts"
     ],
-    "status": "pending"
+    "status": "done"
   },
   {
     "id": "E7-T2",
@@ -493,6 +512,6 @@
       "docs/operacion/**",
       ".github/workflows/ci.yml"
     ],
-    "status": "pending"
+    "status": "in_progress"
   }
 ]

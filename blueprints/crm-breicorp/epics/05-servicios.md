@@ -20,13 +20,11 @@ Next.js App Router · TypeScript · React · Tailwind y componentes shadcn/ui ·
 - src/app/(internal)/saas/**
 - tests/integration/saas.test.ts
 - supabase/tests/0011-saas.test.sql
-- supabase/migrations/202612220012_projects_services.sql
-- src/modules/projects/**
 - src/modules/services/**
 - src/app/(internal)/proyectos/**
 - src/app/(internal)/servicios/**
 - tests/integration/projects-services.test.ts
-- supabase/tests/0012-projects_services.test.sql
+- supabase/tests/0016-projects-services.test.sql
 
 ## Convenciones y contratos compartidos
 
@@ -42,18 +40,20 @@ Sprint 10; paso 12. Depende de E2-T1, E3-T2.
 
 Catálogo de planes administrable, contratos/renovaciones, estado administrativo, pagos y obligaciones, tickets de soporte y reporte de clientes activos. Sin integración automática con SaaS, todos los clientes Breicorp gestionados internamente. Vincular hechos contables y conservar historial.
 
-Archivos: `supabase/migrations/202612220011_saas.sql`, `src/modules/saas/**`, `src/app/(internal)/saas/**`, `tests/integration/saas.test.ts`, `supabase/tests/0011-saas.test.sql`.
+Archivos: `supabase/migrations/20261226006000_saas_subscriptions_support.sql`, `supabase/migrations/20261226006100_saas_customer_person_fix.sql`, `src/modules/saas/**`, `src/app/(internal)/saas/**`, `tests/integration/saas.test.ts`, `supabase/tests/0015-saas.test.sql`.
 
 **Done when**
-- [ ] CUANDO se formaliza o renueva una suscripción, EL SISTEMA DEBERÁ guardar plan y condiciones, fechas, obligación y pagos vinculados.
-- [ ] CUANDO se registra soporte o vencimiento, EL SISTEMA DEBERÁ asociar estado, responsable e historial al servicio sin modificar automáticamente el SaaS existente.
+- [x] CUANDO se formaliza o renueva una suscripción, EL SISTEMA DEBERÁ guardar plan y condiciones, fechas, obligación y pagos vinculados.
+- [x] CUANDO se registra soporte o vencimiento, EL SISTEMA DEBERÁ asociar estado, responsable e historial al servicio sin modificar automáticamente el SaaS existente.
 
 **Verify**
 
 ```powershell
-npm run db:reset
 npm run test:db
 npm run test:unit -- tests/integration/saas.test.ts
+npm run typecheck
+npm run lint
+npm run build
 ```
 
 Cada comando debe finalizar con código 0; las verificaciones comprueban los criterios anteriores con datos ficticios. El archivo de pruebas indicado forma parte de la tarea.
@@ -68,18 +68,20 @@ Sprint 11; paso 13. Depende de E2-T1, E3-T2.
 
 Proyectos digitales: cotización, aprobación, contrato, tareas, hitos ponderables, entregables, estados, cambios de alcance y cobros. Servicios profesionales: catálogo, solicitud, diagnóstico, propuesta, contratación, ejecución, seguimiento y cierre; cobranza única/recurrente/hitos. Clientes sin portal, permisos por área.
 
-Archivos: `supabase/migrations/202612220012_projects_services.sql`, `src/modules/projects/**`, `src/modules/services/**`, `src/app/(internal)/proyectos/**`, `src/app/(internal)/servicios/**`, `tests/integration/projects-services.test.ts`, `supabase/tests/0012-projects_services.test.sql`.
+Archivos: `supabase/migrations/20261226006200_projects_services.sql`, `src/modules/services/**`, `src/app/(internal)/proyectos/**`, `src/app/(internal)/servicios/**`, `tests/integration/projects-services.test.ts`, `supabase/tests/0016-projects-services.test.sql`.
 
 **Done when**
-- [ ] CUANDO se aprueba una cotización, EL SISTEMA DEBERÁ crear contrato y proyecto o caso profesional con responsable, fechas y obligaciones.
-- [ ] CUANDO se actualizan hitos, tareas, entregables o cobros, EL SISTEMA DEBERÁ conservar historia, mostrar avance calculable y vincular hechos económicos.
+- [x] CUANDO se aprueba una cotización, EL SISTEMA DEBERÁ crear contrato y proyecto o caso profesional con responsable, fechas y obligaciones.
+- [x] CUANDO se actualizan hitos, tareas, entregables o cobros, EL SISTEMA DEBERÁ conservar historia, mostrar avance calculable y vincular hechos económicos.
 
 **Verify**
 
 ```powershell
-npm run db:reset
 npm run test:db
 npm run test:unit -- tests/integration/projects-services.test.ts
+npm run typecheck
+npm run lint
+npm run build
 ```
 
 Cada comando debe finalizar con código 0; las verificaciones comprueban los criterios anteriores con datos ficticios. El archivo de pruebas indicado forma parte de la tarea.

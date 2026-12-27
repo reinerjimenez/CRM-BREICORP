@@ -15,13 +15,13 @@ Next.js App Router · TypeScript · React · Tailwind y componentes shadcn/ui ·
 
 ## Directorios y datos
 
-- supabase/migrations/202612220015_reporting.sql
+- supabase/migrations/20261226200726_reports_alerts_indexes.sql
 - src/modules/reports/**
 - src/app/api/reports/[report]/route.ts
 - src/app/(internal)/reportes/**
 - src/modules/notifications/**
 - tests/integration/reports.test.ts
-- supabase/tests/0015-reporting.test.sql
+- supabase/tests/0019-reports-alerts.test.sql
 - tests/e2e/business-critical.spec.ts
 - tests/integration/security-regression.test.ts
 - docs/operacion/**
@@ -41,19 +41,24 @@ Sprint 14; paso 16. Depende de E4-T4, E5-T1, E5-T2, E6-T2, E3-T3.
 
 Indicadores fechados, empresa/área/periodo, excluyen fondos terceros y anticipos recuperados de ingreso propio. Reportes contables separados por RUC, gerenciales consolidados solo empresas propias. Alertas in-app derivadas de obligaciones y tareas, seguimiento de vencimientos; exportaciones PDF/Excel y documentos. Paginación/índices y no cache compartido entre permisos.
 
-Archivos: `supabase/migrations/202612220015_reporting.sql`, `src/modules/reports/**`, `src/app/api/reports/[report]/route.ts`, `src/app/(internal)/reportes/**`, `src/modules/notifications/**`, `tests/integration/reports.test.ts`, `supabase/tests/0015-reporting.test.sql`.
+Archivos: `supabase/migrations/20261226200726_reports_alerts_indexes.sql`, `src/modules/reports/**`, `src/app/api/reports/[report]/route.ts`, `src/app/(internal)/reportes/**`, `src/modules/notifications/**`, `tests/integration/reports.test.ts`, `supabase/tests/0019-reports-alerts.test.sql`.
 
 **Done when**
-- [ ] CUANDO gerencia filtra periodo, empresa o área, EL SISTEMA DEBERÁ mostrar ingresos/gastos/rentabilidad, clientes, campañas, mora, cartera, colocación, comisiones, inversiones, proyectos, productividad y anticipos conciliados con los datos de origen.
-- [ ] CUANDO un usuario genera PDF/Excel, EL SISTEMA DEBERÁ respetar filtros y permisos y no incluir datos de otros RUC o participantes.
-- [ ] CUANDO vence una obligación o renovación, EL SISTEMA DEBERÁ mostrar una alerta propia con importe/estado y responsable, sin duplicaciones.
+- [x] CUANDO gerencia filtra periodo, empresa o área, EL SISTEMA DEBERÁ mostrar ingresos/gastos/rentabilidad, clientes, campañas, mora, cartera, colocación, comisiones, inversiones, proyectos, productividad y anticipos conciliados con los datos de origen.
+- [x] CUANDO un usuario genera PDF/Excel, EL SISTEMA DEBERÁ respetar filtros y permisos y no incluir datos de otros RUC o participantes.
+- [x] CUANDO vence una obligación o renovación, EL SISTEMA DEBERÁ mostrar una alerta propia con importe/estado y responsable, sin duplicaciones.
 
 **Verify**
 
 ```powershell
-npm run db:reset
-npm run test:db
+npm run test:db # Supabase local incremental; no db:reset; requires specific authorization
 npm run test:unit -- tests/integration/reports.test.ts
+npm run typecheck
+npm run lint
+npm run build
+npm run typecheck
+npm run lint
+npm run build
 ```
 
 Cada comando debe finalizar con código 0; las verificaciones comprueban los criterios anteriores con datos ficticios. El archivo de pruebas indicado forma parte de la tarea.

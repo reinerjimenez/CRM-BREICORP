@@ -20,7 +20,7 @@ Next.js App Router · TypeScript · React · Tailwind y componentes shadcn/ui ·
 - src/app/globals.css
 - src/app/api/health/route.ts
 - tests/unit/health.test.ts
-- supabase/migrations/202612220001_foundation.sql
+- supabase/migrations/20261224203041_foundation_companies_departments.sql
 - supabase/tests/001-foundation.test.sql
 - supabase/migrations/202612220002_identity.sql
 - supabase/tests/002-authz.test.sql
@@ -76,7 +76,7 @@ Sprint 1; paso 2. Depende de E1-T1.
 
 Primera migración crea companies y departments, sin tarifas ni datos de producción. UUID gen_random_uuid(), código y nombre requeridos, RUC/identificador fiscal único cuando exista, estados active/archived, moneda PEN, timestamps UTC y FK company_id. RLS activado y grants de rol sin acceso anónimo. Pruebas pgTAP con BEGIN/ROLLBACK, plan, FK y RLS. Usar exclusivamente local de prueba.
 
-Archivos: `supabase/migrations/202612220001_foundation.sql`, `supabase/tests/001-foundation.test.sql`.
+Archivos: `supabase/migrations/20261224203041_foundation_companies_departments.sql`, `supabase/tests/001-foundation.test.sql`.
 
 **Done when**
 - [ ] CUANDO se aplica la primera migración, EL SISTEMA DEBERÁ crear companies y departments con PK UUID y FK de empresa, habilitando RLS.
@@ -103,7 +103,7 @@ Sprint 1; paso 3. Depende de E1-T2.
 
 Supabase SSR por petición, OTP externo, password interno, MFA privilegiado. Roles dinámicos, perfiles y asignaciones por empresa/área/RUC/recurso, cuenta activa, RLS. Implementar documentos privados con comprobación de acceso y vínculo; auditoría de solo adición. Administrador invita/activa asesores; nadie se autoasigna rol. Usar pruebas negativas de rol, relación y documentos.
 
-Archivos: `supabase/migrations/202612220002_identity.sql`, `supabase/tests/002-authz.test.sql`, `src/modules/identity/**`, `src/modules/documents/**`, `src/app/api/documents/[id]/route.ts`, `src/app/(auth)/**`, `src/app/(internal)/layout.tsx`, `src/app/(portal)/layout.tsx`, `src/lib/supabase/**`, `src/proxy.ts`, `tests/integration/identity.test.ts`.
+Archivos: `supabase/migrations/20261225100000_identity_access_documents.sql`, `supabase/tests/002-authz.test.sql`, `src/modules/identity/**`, `src/modules/documents/**`, `src/app/api/documents/[id]/route.ts`, `src/app/(auth)/**`, `src/app/(internal)/layout.tsx`, `src/app/(portal)/layout.tsx`, `src/lib/supabase/**`, `src/proxy.ts`, `tests/integration/identity.test.ts`.
 
 **Done when**
 - [ ] CUANDO se registra una cuenta Capital, EL SISTEMA DEBERÁ verificar contacto y mantenerla sin vinculación a expedientes preexistentes.

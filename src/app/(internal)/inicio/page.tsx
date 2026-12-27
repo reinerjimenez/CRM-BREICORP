@@ -1,0 +1,1 @@
+export default function DashboardPage() { return <section className="dashboard"><p className="eyebrow">ESPACIO INTERNO</p><h1>Inicio</h1><p className="description">Tu acceso está protegido por cuenta activa y permisos asignados.</p></section>; }

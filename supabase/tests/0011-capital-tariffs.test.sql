@@ -1,0 +1,36 @@
+begin;
+select plan(13);
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at) values
+ ('d1000000-0000-4000-8000-000000000001','authenticated','authenticated','tariff-author@example.test','',now(),'{}','{}',now(),now()),
+ ('d1000000-0000-4000-8000-000000000002','authenticated','authenticated','tariff-reviewer@example.test','',now(),'{}','{}',now(),now());
+insert into public.roles(id,code,name) values ('d2000000-0000-4000-8000-000000000001','tariff_author','Tariff author'),('d2000000-0000-4000-8000-000000000002','tariff_reviewer','Tariff reviewer');
+insert into public.role_permissions(role_id,permission) values ('d2000000-0000-4000-8000-000000000001','capital.manage'),('d2000000-0000-4000-8000-000000000001','capital.read'),('d2000000-0000-4000-8000-000000000002','capital.manage'),('d2000000-0000-4000-8000-000000000002','capital.read');
+insert into public.memberships(user_id,role_id) values ('d1000000-0000-4000-8000-000000000001','d2000000-0000-4000-8000-000000000001'),('d1000000-0000-4000-8000-000000000002','d2000000-0000-4000-8000-000000000002');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"d1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}',true);
+select set_config('capital.tariff_id',public.create_capital_tariff('PEN',10000,100000,'2026-01-01',null,5,4,4,2,750,0,0,0)::text,true);
+select is((select status from public.capital_tariff_versions where id=current_setting('capital.tariff_id')::uuid),'draft','new tariff is a draft');
+select throws_ok(format('select public.approve_capital_tariff(%L::uuid)',current_setting('capital.tariff_id')),'42501','tariff requires independent approval','creator cannot approve tariff');
+select set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"sub":"d1000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal2"}',true);
+select lives_ok(format('select public.approve_capital_tariff(%L::uuid)',current_setting('capital.tariff_id')),'independent reviewer activates tariff');
+select is((select status from public.capital_tariff_versions where id=current_setting('capital.tariff_id')::uuid),'approved','approved tariff remains versioned');
+select set_config('capital.simulation_id',public.simulate_capital_tariff(50000,'PEN',true,'2026-06-01')::text,true);
+select is((select (results->>'monthly_interest')::numeric from public.capital_simulations where id=current_setting('capital.simulation_id')::uuid),2500.00::numeric,'borrower interest is calculated exactly');
+select is((select (results->>'investor_interest')::numeric from public.capital_simulations where id=current_setting('capital.simulation_id')::uuid),2000.00::numeric,'investor share is calculated exactly');
+select is((select (results->>'company_interest')::numeric from public.capital_simulations where id=current_setting('capital.simulation_id')::uuid),500.00::numeric,'company interest margin is calculated');
+select is((select (results->>'placement_fee')::numeric from public.capital_simulations where id=current_setting('capital.simulation_id')::uuid),2000.00::numeric,'placement fee uses principal basis');
+select is((select (results->>'advisor_commission')::numeric from public.capital_simulations where id=current_setting('capital.simulation_id')::uuid),1000.00::numeric,'advisor commission uses principal basis');
+select set_config('capital.no_advisor_id',public.simulate_capital_tariff(50000,'PEN',false,'2026-06-01')::text,true);
+select is((select (results->>'company_commission')::numeric from public.capital_simulations where id=current_setting('capital.no_advisor_id')::uuid),1000.00::numeric,'commission transfers to company when advisor is absent');
+select throws_ok($$select public.simulate_capital_tariff(1000,'PEN',false,'2026-06-01')$$,'P0002','approved tariff unavailable for amount and date','simulation rejects amount outside tariff');
+select set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000001',true);
+select set_config('request.jwt.claims','{"sub":"d1000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2"}',true);
+select set_config('capital.overlap_id',public.create_capital_tariff('PEN',40000,60000,'2026-05-01',null,6,4,4,2,750,0,0,0)::text,true);
+select set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"sub":"d1000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal2"}',true);
+select throws_ok(format('select public.approve_capital_tariff(%L::uuid)',current_setting('capital.overlap_id')),'23P01','tariff ranges overlap','approval rejects overlapping amount and date ranges');
+select is((select (results->>'monthly_interest')::numeric from public.capital_simulations where id=current_setting('capital.simulation_id')::uuid),2500.00::numeric,'saved simulation snapshot stays unchanged');
+select * from finish();
+rollback;

@@ -12,3 +12,9 @@ supabase/.branches/
 *.tsbuildinfo
 next-env.d.ts
 .tools/
+.local-secrets/
+
+.next-e2e/
+.next-e2e-run/
+playwright-report/
+test-results/

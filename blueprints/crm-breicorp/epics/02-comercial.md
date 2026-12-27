@@ -15,7 +15,7 @@ Next.js App Router · TypeScript · React · Tailwind y componentes shadcn/ui ·
 
 ## Directorios y datos
 
-- supabase/migrations/202612220003_crm.sql
+- supabase/migrations/20261225103000_crm_directory_leads_marketing.sql
 - src/modules/crm/**
 - src/app/(internal)/comercial/**
 - tests/integration/crm.test.ts
@@ -35,7 +35,7 @@ Sprint 2; paso 4. Depende de E1-T3.
 
 Directorios comunes con relación y autorización específica. Prospectos, oportunidades (nuevo/contactado/calificado/propuesta/ganado/perdido/cancelado), campaña/costo, actividades, tareas y próximas acciones con historial. UI de listas paginadas, filtros, altas manuales y detalle; conversión crea relación contractual sin duplicar cliente.
 
-Archivos: `supabase/migrations/202612220003_crm.sql`, `src/modules/crm/**`, `src/app/(internal)/comercial/**`, `tests/integration/crm.test.ts`, `supabase/tests/0003-crm.test.sql`.
+Archivos: `supabase/migrations/20261225103000_crm_directory_leads_marketing.sql`, `src/modules/crm/**`, `src/app/(internal)/comercial/**`, `tests/integration/crm.test.ts`, `supabase/tests/0003-crm.test.sql`.
 
 **Done when**
 - [ ] CUANDO un usuario autorizado crea prospecto, EL SISTEMA DEBERÁ vincular la persona, empresa y responsable y prevenir duplicado por documento normalizado.
