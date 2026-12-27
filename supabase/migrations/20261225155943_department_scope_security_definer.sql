@@ -20,8 +20,12 @@ create policy finance_obligations_department_read on public.finance_obligations 
 using(public.has_resource_department_permission('finance.read',company_id,'finance_obligations',id));
 create policy budgets_department_read on public.budgets for select to authenticated
 using(public.has_resource_department_permission('finance.read',company_id,'budgets',id));
+-- The preceding department_scope_policy_fix migration creates these policies;
+-- replace them here so the hardened helper is used by the final policy.
+drop policy if exists finance_operations_department_read on public.finance_operations;
 create policy finance_operations_department_read on public.finance_operations for select to authenticated
 using(public.has_resource_department_permission('finance.read',company_id,'finance_operations',id));
+drop policy if exists finance_accounts_department_read on public.finance_accounts;
 create policy finance_accounts_department_read on public.finance_accounts for select to authenticated
 using(public.has_resource_department_permission('finance.read',company_id,'finance_accounts',id));
 create policy financial_movements_department_read on public.financial_movements for select to authenticated
