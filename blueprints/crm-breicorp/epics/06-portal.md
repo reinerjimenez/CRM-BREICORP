@@ -1,6 +1,6 @@
-# Epic 06 — Portal Capital y red de oportunidades
+﻿# Epic 06 — Portal Capital y red de oportunidades
 
-Este epic entrega los flujos de portal capital y red de oportunidades verificables.
+Este epic entrega los flujos verificables del portal de Capital y la red de oportunidades.
 
 | Artículo | Valor |
 | --- | --- |
@@ -11,85 +11,62 @@ Este epic entrega los flujos de portal capital y red de oportunidades verificabl
 
 ## Stack
 
-Next.js App Router · TypeScript · React · Tailwind y componentes shadcn/ui · PostgreSQL/Supabase Auth y Storage · Vercel. Node 26.x; npm y versiones exactas del manifest emitido. Comandos: npm run dev, npm run lint, npm run typecheck, npm run test:unit -- <archivo>, npm run db:start, npm run db:env, npm run db:reset, npm run test:db, npm run test:e2e. Los comandos de BD se ejecutan exclusivamente con autorización para el entorno local de prueba. Datos de prueba ficticios; no usar un proyecto real.
+Next.js App Router, TypeScript, React, PostgreSQL/Supabase Auth y Storage. Los comandos de BD se ejecutan solo en entorno local aislado con autorización específica; no usar `db:reset` cuando baste aplicar migraciones incrementalmente.
 
-## Directorios y datos
+## E6-T1 — Portal de Capital e identidad progresiva
 
-- supabase/migrations/202612220013_portal.sql
-- src/modules/portal/**
-- src/app/(portal)/portal/capital/**
-- tests/integration/portal.test.ts
-- tests/e2e/portal.spec.ts
-- supabase/tests/0013-portal.test.sql
-- supabase/migrations/202612220014_opportunities.sql
-- src/modules/capital/marketplace/**
-- src/app/(internal)/capital/oportunidades/**
-- src/app/(portal)/portal/capital/oportunidades/**
-- tests/integration/marketplace.test.ts
-- supabase/tests/0014-opportunities.test.sql
+Sprint 12; paso 14. Depende de E4-T4 y E1-T3.
 
-## Convenciones y contratos compartidos
+Alta por OTP de correo y estados de identidad: registrado, contacto verificado, en revisión, observado, verificado o suspendido. El perfil puede solicitar y/o invertir. Evidencia de identidad privada y decisión interna independiente. El portal muestra solicitudes propias y datos contractuales asociados; la revisión interna expone solo las acciones que permite cada permiso. La solicitud se mantiene en revisión y no se publica automáticamente.
 
-Cada registro de gestión posee ámbito de empresa, cada registro contable posee RUC/contribuyente y cada recurso de Capital posee relación con la persona/participación. API interna con JSON de éxito {data} y error {error:{code,message,requestId}}, filtro/paginación en servidor, 401 anónimo, 403 acción denegada, 404 recurso ajeno, 409 conflicto y 422 validación. Importes exactos en céntimos o numeric; contratos versionados; fechas Lima y auditoría UTC. Validar en servidor y RLS, archivos privados. Los movimientos confirmados usan transacción, clave de idempotencia y reverso trazable. Los módulos se conectan por eventos o servicios de dominio con referencia única.
+Archivos actuales: `supabase/migrations/20261226007000_capital_portal_identity_requests.sql`, `src/modules/portal/actions.ts`, `src/app/(portal)/portal/page.tsx`, `src/app/(internal)/capital/identidades/page.tsx`, `src/app/(internal)/layout.tsx`, `src/app/(internal)/capital/comisiones/page.tsx`, `tests/integration/portal.test.ts`, `tests/e2e/portal.spec.ts`, `supabase/tests/0017-capital-portal.test.sql`.
 
-## Tareas
+**Criterios de aceptación**
 
-### `E6-T1` — Portal de Capital e identidad progresiva
+- [x] CUANDO el solicitante verificado remite una solicitud, EL SISTEMA carga sus documentos privados y la envía a revisión; no la publica automáticamente.
+- [x] CUANDO un inversionista abre su área, EL SISTEMA muestra inversiones, tasa, cronograma contractual y pagos propios, sin recursos ajenos.
+- [x] CUANDO un asesor se autentica, EL SISTEMA limita prospectos, créditos y comisiones a las asignaciones y acciones autorizadas.
 
-Sprint 12; paso 14. Depende de E4-T4, E1-T3.
-
-**Do**
-
-Alta pública por OTP correo, niveles registrado/contacto verificado/identidad en revisión/observado/verificado/suspendido. Perfil solicitante/inversionista ambos posibles por autorización. Evidencia de identidad y revisión; colaboradores por alta administrativa. Portal responsive Capital con solicitudes propias, propuestas asignadas, inversiones, pagos, contratos y documentos. Otros clientes de Breicorp no tienen cuenta. Protecciones RLS y URL privadas.
-
-Archivos: `supabase/migrations/202612220013_portal.sql`, `src/modules/portal/**`, `src/app/(portal)/portal/capital/**`, `tests/integration/portal.test.ts`, `tests/e2e/portal.spec.ts`, `supabase/tests/0013-portal.test.sql`.
-
-**Done when**
-- [ ] CUANDO el solicitante verificado remite una solicitud, EL SISTEMA DEBERÁ cargar sus documentos privados y enviarla a revisión; no se publica automáticamente.
-- [ ] CUANDO un inversionista abre su área, EL SISTEMA DEBERÁ mostrar inversiones, tasa y cronograma contractual y pagos propios, sin recursos ajenos.
-- [ ] CUANDO un asesor interno o externo se autentica, EL SISTEMA DEBERÁ permitir únicamente prospectos, créditos y comisiones asignados y acciones autorizadas.
-
-**Verify**
+**Verificación**
 
 ```powershell
-npm run db:reset
 npm run test:db
 npm run test:unit -- tests/integration/portal.test.ts
 npm run test:e2e -- tests/e2e/portal.spec.ts
+npm run typecheck
+npm run lint
+npm run build
 ```
 
-Cada comando debe finalizar con código 0; las verificaciones comprueban los criterios anteriores con datos ficticios. El archivo de pruebas indicado forma parte de la tarea.
+Ejecutar pruebas de base con datos ficticios en el Supabase local aislado. No marcar la tarea finalizada mientras pgTAP y la revisión E2E no hayan concluido correctamente. Checkpoint: `step-14-portal`.
 
-**Checkpoint** `step-14-portal` (crear tras pruebas satisfactorias, siguiendo las autorizaciones de Git).
-
-### `E6-T2` — Red de oportunidades hipotecarias
+## E6-T2 ? Red de oportunidades hipotecarias
 
 Sprint 13; paso 15. Depende de E6-T1.
 
-**Do**
+El cat?logo queda deshabilitado por defecto. Una solicitud de activaci?n debe adjuntar referencia de aprobaci?n y motivo; otra persona con permisos y MFA debe revisarla. Las fichas publicables usan resumen y divulgaci?n sanitizados, versionados y aprobados de manera independiente. La consulta del inversionista usa una funci?n que solo devuelve las columnas p?blicas. El inter?s guarda importe y versi?n sin reservar fondos. Las asignaciones propuestas no se aprueban por quien las cre?; una segunda persona las aprueba bajo bloqueo transaccional que impide superar el objetivo.
 
-Borrador/revisión/aprobado/publicado/pausado/cerrado/retirado. Fichas sanitizadas con datos mínimos autorizados, revisión legal de obligaciones de divulgación, versionado, interés/estado, reservas operativas explícitas, asignación y formalización humana. Habilitación por configuración protegida y verificación en servidor/datos; por defecto inactiva en producción. Datos ficticios para pruebas. Activación real solo tras validación regulatoria registrada.
+Archivos actuales: `supabase/migrations/20261226008000_capital_opportunity_marketplace.sql`, `src/modules/capital/marketplace/actions.ts`, `src/app/(internal)/capital/oportunidades/page.tsx`, `src/app/(portal)/portal/capital/oportunidades/page.tsx`, `tests/integration/marketplace.test.ts`, `tests/e2e/portal.spec.ts`, `supabase/tests/0018-capital-marketplace.test.sql`.
 
-Archivos: `supabase/migrations/202612220014_opportunities.sql`, `src/modules/capital/marketplace/**`, `src/app/(internal)/capital/oportunidades/**`, `src/app/(portal)/portal/capital/oportunidades/**`, `tests/integration/marketplace.test.ts`, `supabase/tests/0014-opportunities.test.sql`.
+**Criterios de aceptaci?n**
 
-**Done when**
-- [ ] CUANDO una ficha no está aprobada por Breicorp o el módulo no está habilitado, EL SISTEMA DEBERÁ denegar publicación y consulta externa incluso por API directa.
-- [ ] CUANDO un inversionista verificado manifiesta interés, EL SISTEMA DEBERÁ guardar versión e importe no vinculante, sin reservar ni formalizar automáticamente.
-- [ ] CUANDO se asignan participaciones simultáneamente, EL SISTEMA DEBERÁ impedir superar el importe objetivo y preservar trazabilidad de aprobación.
+- [ ] CUANDO una ficha no est? aprobada o el m?dulo no est? habilitado, EL SISTEMA deniega publicaci?n y consulta externa, incluso por API directa.
+- [ ] CUANDO un inversionista verificado manifiesta inter?s, EL SISTEMA guarda la versi?n y el importe como no vinculantes, sin reservar ni formalizar.
+- [ ] CUANDO se asignan participaciones simult?neamente, EL SISTEMA impide superar el importe objetivo y conserva la aprobaci?n trazable.
 
-**Verify**
+**Verificaci?n**
 
 ```powershell
-npm run db:reset
 npm run test:db
 npm run test:unit -- tests/integration/marketplace.test.ts
+npm run test:e2e -- tests/e2e/portal.spec.ts
+npm run typecheck
+npm run lint
+npm run build
 ```
 
-Cada comando debe finalizar con código 0; las verificaciones comprueban los criterios anteriores con datos ficticios. El archivo de pruebas indicado forma parte de la tarea.
-
-**Checkpoint** `step-15-marketplace` (crear tras pruebas satisfactorias, siguiendo las autorizaciones de Git).
+Las pruebas de base deben correr en Supabase local aislado con fixtures. No usar `db:reset` ni afirmar cierre hasta que pgTAP haya pasado. Checkpoint: `step-15-marketplace`.
 
 ## Aceptación del epic
 
-Todas las tareas de este epic están verificadas. Ejecutar las comprobaciones relevantes de regresión y revisar el acceso y la trazabilidad. Actualizar tasks.json solo con resultados reales. Las aprobaciones regulatorias, los datos reales y el despliegue autorizado son actividades de lanzamiento.
-
+Todas las tareas se verifican con pruebas relevantes de permisos, aislamiento y trazabilidad. `tasks.json` refleja resultados observados. La validación regulatoria, los datos reales y la publicación son actividades posteriores con autorización.

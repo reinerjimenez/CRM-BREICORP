@@ -1,0 +1,129 @@
+import { randomUUID } from 'node:crypto';
+import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
+import { activateSaasPlan, createSaasPlan, createSaasSubscription, createSaasTicket, recordSaasPayment, renewSaasSubscription, setSaasSubscriptionStatus, updateSaasTicket } from '@/modules/saas/actions';
+
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(new Date());
+const currency = (amount: number | string, code: string) => new Intl.NumberFormat('es-PE', { style: 'currency', currency: code }).format(Number(amount));
+const nextDate = (value: string) => { const date = new Date(`${value}T12:00:00Z`); date.setUTCDate(date.getUTCDate()+1); return date.toISOString().slice(0,10); };
+type Company = { id: string; name: string; currency_code: string };
+type Plan = { id: string; plan_code: string; version: number; name: string; description: string; currency_code: string; billing_period: string; amount: number | string; features: Record<string, unknown>; status: string; activated_at: string | null };
+type Subscription = { id: string; contract_id: string; customer_name: string; responsible_id: string; status: string; created_at: string };
+type Term = { id: string; subscription_id: string; version: number; plan_code: string; plan_version: number; plan_name: string; billing_period: string; currency_code: string; agreed_amount: number | string; starts_on: string; ends_on: string; payment_due_on: string; finance_obligation_id: string | null; features_snapshot: Record<string, unknown>; status: string };
+type Balance = { subscription_id: string; term_id: string; obligation_id: string; total_amount: number | string; allocated_amount: number | string; outstanding_amount: number | string; due_date: string | null };
+type Renewal = { subscription_id: string; customer_name: string; responsible_id: string; ends_on: string; obligation_id: string | null; outstanding_amount: number | string; due_date: string | null };
+type Customer = { contract_id: string; prospect_id: string; customer_name: string; responsible_id: string };
+type Assignee = { user_id: string; display_name: string };
+type Payment = { id: string; subscription_id: string; term_id: string; amount: number | string; external_reference: string | null; paid_at: string };
+type Ticket = { id: string; subscription_id: string; title: string; description: string; channel: string; category: string; priority: string; status: string; assigned_to: string; due_at: string | null; created_at: string; updated_at: string };
+type TicketEvent = { id: number; ticket_id: string; event_type: string; old_status: string | null; new_status: string | null; note: string; created_at: string };
+type SubscriptionEvent = { id: number; subscription_id: string; event_type: string; from_status: string | null; to_status: string | null; details: Record<string, unknown>; created_at: string };
+type FinanceAccount = { id: string; name: string; currency_code: string };
+type FinanceCategory = { id: string; name: string; flow_type: string };
+
+export default async function SaasPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const query = await searchParams;
+  const supabase = await createClient();
+  const [{ data: canRead }, { data: canManage }, { data: canFinanceRead }, { data: canFinanceWrite }, { data: companies }] = await Promise.all([
+    supabase.rpc('has_permission', { required_permission: 'saas.read' }),
+    supabase.rpc('has_permission', { required_permission: 'saas.manage' }),
+    supabase.rpc('has_permission', { required_permission: 'finance.read' }),
+    supabase.rpc('has_permission', { required_permission: 'finance.write' }),
+    supabase.rpc('list_saas_companies'),
+  ]);
+  if (!canRead && !canManage) redirect('/inicio');
+  const companyRows = (companies ?? []) as Company[];
+  const selected = typeof query.empresa === 'string' ? query.empresa : undefined;
+  const company = companyRows.find((row: Company) => row.id === selected) ?? companyRows[0];
+  if (!company) return <section className="dashboard"><p className="eyebrow">SERVICIOS</p><h1>SaaS y soporte</h1><p className="empty-state">No hay empresas dentro de tu alcance para gestionar suscripciones.</p></section>;
+
+  const [{ data: plans, error: planError }, { data: subscriptions, error: subscriptionsError }, { data: terms }, { data: payments }, { data: tickets }, { data: ticketEvents }, { data: subscriptionEvents }, { data: customers }, { data: assignees }, { data: balances }, { data: renewals }, { data: accounts }, { data: categories }] = await Promise.all([
+    supabase.from('saas_plans').select('id,plan_code,version,name,description,currency_code,billing_period,amount,features,status,activated_at').eq('company_id', company.id).order('created_at', { ascending: false }),
+    supabase.from('saas_subscriptions').select('id,contract_id,customer_name,responsible_id,status,created_at').eq('company_id', company.id).order('created_at', { ascending: false }),
+    supabase.from('saas_subscription_terms').select('id,subscription_id,version,plan_code,plan_version,plan_name,billing_period,currency_code,agreed_amount,starts_on,ends_on,payment_due_on,finance_obligation_id,features_snapshot,status').eq('company_id', company.id).order('version', { ascending: false }),
+    supabase.from('saas_subscription_payments').select('id,subscription_id,term_id,amount,external_reference,paid_at').eq('company_id', company.id).order('paid_at', { ascending: false }).limit(100),
+    supabase.from('saas_support_tickets').select('id,subscription_id,title,description,channel,category,priority,status,assigned_to,due_at,created_at,updated_at').eq('company_id', company.id).order('updated_at', { ascending: false }).limit(100),
+    supabase.from('saas_ticket_events').select('id,ticket_id,event_type,old_status,new_status,note,created_at').eq('company_id', company.id).order('created_at', { ascending: false }).limit(200),
+    supabase.from('saas_subscription_events').select('id,subscription_id,event_type,from_status,to_status,details,created_at').eq('company_id', company.id).order('created_at', { ascending: false }).limit(100),
+    supabase.rpc('list_saas_customers', { p_company: company.id }),
+    supabase.rpc('list_saas_assignees', { p_company: company.id }),
+    supabase.rpc('saas_subscription_balances', { p_company: company.id }),
+    supabase.rpc('saas_renewal_alerts', { p_company: company.id, p_days: 30 }),
+    canFinanceWrite && canFinanceRead ? supabase.from('finance_accounts').select('id,name,currency_code').eq('company_id', company.id).eq('active', true).order('name') : Promise.resolve({ data: [] }),
+    canFinanceWrite && canFinanceRead ? supabase.from('finance_categories').select('id,name,flow_type').eq('company_id', company.id).eq('active', true).in('flow_type', ['income','both']).order('name') : Promise.resolve({ data: [] }),
+  ]);
+  const error = query.error;
+  const companyPlans = (plans ?? []) as Plan[];
+  const activePlans = companyPlans.filter((row) => row.status === 'active');
+  const subscriptionRows = (subscriptions ?? []) as Subscription[];
+  const termRows = (terms ?? []) as Term[];
+  const paymentRows = (payments ?? []) as Payment[];
+  const ticketRows = (tickets ?? []) as Ticket[];
+  const ticketEventRows = (ticketEvents ?? []) as TicketEvent[];
+  const subscriptionEventRows = (subscriptionEvents ?? []) as SubscriptionEvent[];
+  const customerRows = (customers ?? []) as Customer[];
+  const assigneeRows = (assignees ?? []) as Assignee[];
+  const balanceRows = (balances ?? []) as Balance[];
+  const renewalRows = (renewals ?? []) as Renewal[];
+  const accountRows = (accounts ?? []) as FinanceAccount[];
+  const categoryRows = (categories ?? []) as FinanceCategory[];
+  const currentTerms = termRows.filter((row) => row.status === 'current');
+  const balanceFor = (subscriptionId: string) => balanceRows.find((row) => row.subscription_id === subscriptionId);
+  const termFor = (subscriptionId: string) => currentTerms.find((row) => row.subscription_id === subscriptionId);
+  const ticketName = (id: string) => subscriptionRows.find((row) => row.id === id)?.customer_name ?? 'Suscripción';
+  const userName = (id: string) => assigneeRows.find((row) => row.user_id === id)?.display_name ?? 'Responsable';
+
+  return <section className="dashboard">
+    <p className="eyebrow">SERVICIOS · GESTIÓN MANUAL</p><h1>SaaS y soporte</h1>
+    <p className="description">Planes versionados, renovaciones, obligaciones y atención. El estado de esta pantalla es administrativo y no modifica el SaaS facturador.</p>
+    {(error || query.plan || query.suscripcion || query.renovacion || query.pago || query.ticket || query.estado) && <p className={error ? 'error' : 'notice'} role={error ? 'alert' : 'status'}>{error ? 'No se pudo completar la acción. Revisa el acceso, MFA, las condiciones y los datos vinculados.' : 'Cambios registrados. El historial queda disponible en esta página.'}</p>}
+    {(planError || subscriptionsError) && <p className="error" role="alert">No se pudieron cargar todos los registros de SaaS. Verifica los permisos asignados.</p>}
+    <form className="saas-company-filter" action="/saas"><label htmlFor="saas-company">Empresa de gestión</label><select id="saas-company" name="empresa" defaultValue={company.id}>{companyRows.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><button type="submit">Ver empresa</button></form>
+
+    <section className="finance-grid" aria-label="Resumen de suscripciones">
+      <article className="finance-balance"><p>Suscripciones</p><strong>{subscriptions?.length ?? 0}</strong><span>Registros internos</span></article>
+      <article className="finance-balance"><p>Activas</p><strong>{subscriptions?.filter((item) => item.status === 'active').length ?? 0}</strong><span>Servicio operativo en CRM</span></article>
+      <article className="finance-balance"><p>Vencen en 30 días</p><strong>{renewals?.length ?? 0}</strong><span>Revisar vigencia y obligación</span></article>
+      <article className="finance-balance"><p>Tickets abiertos</p><strong>{tickets?.filter((item) => !['resolved','closed'].includes(item.status)).length ?? 0}</strong><span>Incluye espera de cliente</span></article>
+    </section>
+
+    <section className="crm-panel"><h2>Alertas de renovación y cobro</h2>{!renewals?.length ? <p className="empty-state">No hay suscripciones próximas a vencer en los siguientes 30 días.</p> : <div className="crm-list">{renewalRows.map((item) => <p className="campaign-row" key={item.subscription_id}><strong>{item.customer_name} · vence {item.ends_on}</strong><span>Responsable: {userName(item.responsible_id)} · Saldo: {currency(item.outstanding_amount, (termFor(item.subscription_id)?.currency_code ?? company.currency_code))}{item.due_date ? ` · Pago vence ${item.due_date}` : ''}</span></p>)}</div>}</section>
+
+    {canManage && <section className="crm-panel"><h2>Catálogo de planes</h2><p className="description">Cada alta crea una versión en borrador. Activarla archiva la versión activa anterior y no cambia condiciones de suscripciones vigentes.</p>
+      <form action={createSaasPlan} className="auth-form finance-form saas-form"><input type="hidden" name="id" value={randomUUID()}/><input type="hidden" name="company_id" value={company.id}/>
+        <label htmlFor="saas-plan-code">Código</label><input id="saas-plan-code" name="plan_code" required minLength={2} maxLength={40} pattern="[A-Za-z0-9_-]+"/>
+        <label htmlFor="saas-plan-name">Nombre</label><input id="saas-plan-name" name="name" required minLength={2} maxLength={120}/>
+        <label htmlFor="saas-plan-description">Descripción</label><textarea id="saas-plan-description" name="description" maxLength={2000}/>
+        <label htmlFor="saas-plan-currency">Moneda</label><select id="saas-plan-currency" name="currency" defaultValue={company.currency_code}><option value="PEN">PEN</option><option value="USD">USD</option><option value="EUR">EUR</option></select>
+        <label htmlFor="saas-plan-period">Periodicidad</label><select id="saas-plan-period" name="billing_period"><option value="monthly">Mensual</option><option value="quarterly">Trimestral</option><option value="yearly">Anual</option></select>
+        <label htmlFor="saas-plan-amount">Precio</label><input id="saas-plan-amount" name="amount" type="number" min="0.01" step="0.01" required/>
+        <label htmlFor="saas-plan-features">Características (JSON)</label><textarea id="saas-plan-features" name="features" defaultValue="{}" required spellCheck={false}/><button type="submit">Guardar borrador</button>
+      </form>
+      {!companyPlans.length ? <p className="empty-state">Aún no hay planes registrados.</p> : <div className="crm-list">{companyPlans.map((plan) => <article className="saas-record" key={plan.id}><div><strong>{plan.name} · {plan.plan_code} v{plan.version}</strong><span>{currency(plan.amount,plan.currency_code)} / {plan.billing_period} · {plan.status}</span></div>{plan.status==='draft' && <form action={activateSaasPlan}><input type="hidden" name="plan_id" value={plan.id}/><button type="submit">Activar versión</button></form>}</article>)}</div>}
+    </section>}
+
+    {canManage && <section className="crm-panel"><h2>Formalizar suscripción</h2>{!customers?.length || !activePlans.length || !assignees?.length ? <p className="empty-state">Para formalizar, registra un contrato de una oportunidad ganada, activa un plan y asigna un responsable con acceso a SaaS.</p> : <form action={createSaasSubscription} className="auth-form finance-form saas-form"><input type="hidden" name="id" value={randomUUID()}/><input type="hidden" name="company_id" value={company.id}/>
+      <label htmlFor="saas-customer">Cliente y contrato</label><select id="saas-customer" name="contract_id" required>{customerRows.map((customer) => <option key={customer.contract_id} value={customer.contract_id}>{customer.customer_name} · contrato {customer.contract_id.slice(0,8)}</option>)}</select>
+      <label htmlFor="saas-plan">Plan</label><select id="saas-plan" name="plan_id" required>{activePlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} v{plan.version} · {currency(plan.amount,plan.currency_code)}</option>)}</select>
+      <label htmlFor="saas-responsible">Responsable</label><select id="saas-responsible" name="responsible_id" required>{assigneeRows.map((person) => <option key={person.user_id} value={person.user_id}>{person.display_name}</option>)}</select>
+      <label htmlFor="saas-start">Inicio de vigencia</label><input id="saas-start" name="starts_on" type="date" defaultValue={today()} required/>
+      <label htmlFor="saas-end">Fin de vigencia</label><input id="saas-end" name="ends_on" type="date" required/>
+      <label htmlFor="saas-due">Vencimiento de pago</label><input id="saas-due" name="payment_due_on" type="date" defaultValue={today()} required/>
+      <label htmlFor="saas-agreed-amount">Importe acordado</label><input id="saas-agreed-amount" name="amount" type="number" min="0.01" step="0.01" required/><button type="submit">Formalizar y crear obligación</button>
+    </form>}</section>}
+
+    <section className="crm-panel"><h2>Suscripciones y pagos</h2>{!subscriptions?.length ? <p className="empty-state">Aún no hay suscripciones para esta empresa.</p> : <div className="saas-subscriptions">{subscriptionRows.map((subscription) => { const term=termFor(subscription.id); const balance=balanceFor(subscription.id); return <article className="saas-subscription" key={subscription.id}><header><div><h3>{subscription.customer_name}</h3><p>{subscription.status} · contrato {subscription.contract_id.slice(0,8)} · responsable {userName(subscription.responsible_id)}</p></div><strong>{term ? `${term.plan_name} v${term.plan_version}` : 'Sin periodo actual'}</strong></header>
+        {term && <details><summary>Condiciones congeladas de la version {term.version}</summary><pre>{JSON.stringify(term.features_snapshot, null, 2)}</pre></details>}
+        {term && <p className="description">Versión contractual {term.version}: {term.starts_on} – {term.ends_on} · {currency(term.agreed_amount,term.currency_code)} · obligación vence {term.payment_due_on} · saldo {currency(balance?.outstanding_amount ?? term.agreed_amount,term.currency_code)}</p>}
+        {canManage && subscription.status!=='cancelled' && <details><summary>Renovar o actualizar estado</summary>{term && Number(balance?.outstanding_amount ?? 0)>0 && <p className="empty-state">La obligacion actual debe quedar pagada antes de registrar una renovacion.</p>}{term && activePlans.length>0 && Number(balance?.outstanding_amount ?? 0)===0 && <form action={renewSaasSubscription} className="auth-form finance-form"><input type="hidden" name="subscription_id" value={subscription.id}/><label htmlFor={`renew-plan-${subscription.id}`}>Nuevo plan</label><select id={`renew-plan-${subscription.id}`} name="plan_id">{activePlans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} v{plan.version} · {currency(plan.amount,plan.currency_code)}</option>)}</select><label htmlFor={`renew-start-${subscription.id}`}>Inicio de renovación (debe seguir al periodo actual)</label><input id={`renew-start-${subscription.id}`} name="starts_on" type="date" defaultValue={nextDate(term.ends_on)}/><label htmlFor={`renew-end-${subscription.id}`}>Fin de vigencia</label><input id={`renew-end-${subscription.id}`} name="ends_on" type="date" required/><label htmlFor={`renew-due-${subscription.id}`}>Vence el pago</label><input id={`renew-due-${subscription.id}`} name="payment_due_on" type="date" required/><label htmlFor={`renew-amount-${subscription.id}`}>Importe acordado</label><input id={`renew-amount-${subscription.id}`} name="amount" type="number" min="0.01" step="0.01" defaultValue={term.agreed_amount} required/><button type="submit">Registrar renovación y obligación</button></form>}
+        {subscription.status!=='expired' && <form action={setSaasSubscriptionStatus} className="auth-form finance-form"><input type="hidden" name="subscription_id" value={subscription.id}/><label htmlFor={`status-${subscription.id}`}>Estado interno</label><select id={`status-${subscription.id}`} name="status">{subscription.status==='pending_activation' && <option value="active">Activar en CRM</option>}{subscription.status==='active' && <><option value="suspended">Suspender en CRM</option>{term && term.ends_on < today() && <option value="expired">Marcar vencida</option>}</>}{subscription.status==='suspended' && <><option value="active">Reactivar en CRM</option>{term && term.ends_on < today() && <option value="expired">Marcar vencida</option>}</>}{!['cancelled','expired'].includes(subscription.status) && <option value="cancelled">Cancelar en CRM</option>}</select><label htmlFor={`status-note-${subscription.id}`}>Motivo</label><input id={`status-note-${subscription.id}`} name="reason" minLength={3} maxLength={500} required/><button type="submit">Guardar estado</button></form>}</details>}
+        {term && canManage && canFinanceWrite && canFinanceRead && <details><summary>Registrar pago manual</summary>{!accountRows.some((account)=>account.currency_code===term.currency_code) || !categoryRows.length ? <p className="empty-state">Falta una cuenta y una categoría de ingreso habilitadas en Tesorería.</p> : <form action={recordSaasPayment} className="auth-form finance-form"><input type="hidden" name="id" value={randomUUID()}/><input type="hidden" name="idempotency_key" value={randomUUID()}/><input type="hidden" name="subscription_id" value={subscription.id}/><input type="hidden" name="term_id" value={term.id}/><label htmlFor={`pay-account-${subscription.id}`}>Cuenta de ingreso ({term.currency_code})</label><select id={`pay-account-${subscription.id}`} name="account_id" required>{accountRows.filter((account) => account.currency_code===term.currency_code).map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select><label htmlFor={`pay-category-${subscription.id}`}>Categoría de ingreso</label><select id={`pay-category-${subscription.id}`} name="category_id" required>{categoryRows.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select><label htmlFor={`pay-amount-${subscription.id}`}>Importe</label><input id={`pay-amount-${subscription.id}`} name="amount" type="number" min="0.01" max={balance?.outstanding_amount ?? term.agreed_amount} step="0.01" required/><label htmlFor={`pay-reference-${subscription.id}`}>Referencia y evidencia</label><input id={`pay-reference-${subscription.id}`} name="reference" minLength={2} maxLength={180} required/><label htmlFor={`pay-date-${subscription.id}`}>Fecha del pago</label><input id={`pay-date-${subscription.id}`} name="paid_on" type="date" defaultValue={today()} required/><button type="submit">Registrar ingreso y aplicar a obligación</button></form>}</details>}
+        {paymentRows.some((payment)=>payment.subscription_id===subscription.id) && <div className="crm-list">{paymentRows.filter((payment)=>payment.subscription_id===subscription.id).map((payment)=><p className="campaign-row" key={payment.id}><strong>Pago · {currency(payment.amount,term?.currency_code??company.currency_code)}</strong><span>{new Date(payment.paid_at).toLocaleDateString('es-PE')} · {payment.external_reference}</span></p>)}</div>}
+        <details><summary>Historial administrativo</summary><div className="crm-list">{subscriptionEventRows.filter((event)=>event.subscription_id===subscription.id).map((event)=><p className="campaign-row" key={event.id}><strong>{event.event_type}: {event.from_status??''}{event.to_status?` → ${event.to_status}`:''}</strong><span>{new Date(event.created_at).toLocaleString('es-PE')}</span></p>)}</div></details>
+      </article>; })}</div>}</section>
+
+    {canManage && <section className="crm-panel"><h2>Registrar atención de soporte</h2>{!subscriptions?.length || !assignees?.length ? <p className="empty-state">Registra una suscripción y un responsable accesible antes de abrir un ticket.</p> : <form action={createSaasTicket} className="auth-form finance-form saas-form"><input type="hidden" name="id" value={randomUUID()}/><label htmlFor="ticket-subscription">Suscripción</label><select id="ticket-subscription" name="subscription_id" required>{subscriptionRows.map((item)=><option key={item.id} value={item.id}>{item.customer_name} · {item.status}</option>)}</select><label htmlFor="ticket-title">Asunto</label><input id="ticket-title" name="title" minLength={4} maxLength={180} required/><label htmlFor="ticket-description">Detalle</label><textarea id="ticket-description" name="description" minLength={10} maxLength={4000} required/><label htmlFor="ticket-channel">Canal recibido</label><select id="ticket-channel" name="channel"><option value="email">Correo</option><option value="phone">Teléfono</option><option value="whatsapp">WhatsApp</option><option value="in_person">Presencial</option><option value="other">Otro</option></select><label htmlFor="ticket-category">Categoría</label><input id="ticket-category" name="category" minLength={2} maxLength={80} required/><label htmlFor="ticket-priority">Prioridad</label><select id="ticket-priority" name="priority"><option value="normal">Normal</option><option value="low">Baja</option><option value="high">Alta</option><option value="urgent">Urgente</option></select><label htmlFor="ticket-assignee">Responsable</label><select id="ticket-assignee" name="assigned_to">{assigneeRows.map((person)=><option key={person.user_id} value={person.user_id}>{person.display_name}</option>)}</select><label htmlFor="ticket-due">Fecha compromiso (opcional)</label><input id="ticket-due" name="due_at" type="datetime-local"/><button type="submit">Abrir ticket</button></form>}</section>}
+
+    <section className="crm-panel"><h2>Cola de soporte</h2>{!tickets?.length ? <p className="empty-state">No hay solicitudes de soporte registradas.</p> : <div className="saas-subscriptions">{ticketRows.map((ticket)=> <article className="saas-subscription" key={ticket.id}><header><div><h3>{ticket.title}</h3><p>{ticketName(ticket.subscription_id)} · {ticket.category} · {ticket.priority} · {ticket.channel}</p></div><strong>{ticket.status}</strong></header><p className="description">Responsable: {userName(ticket.assigned_to)}{ticket.due_at?` · compromiso ${new Date(ticket.due_at).toLocaleString('es-PE')}`:''}</p><details><summary>Detalle e historial</summary><p>{ticket.description}</p><div className="crm-list">{ticketEventRows.filter((event)=>event.ticket_id===ticket.id).map((event)=><p className="campaign-row" key={event.id}><strong>{event.event_type} · {event.old_status??''}{event.new_status?` → ${event.new_status}`:''}</strong><span>{event.note} · {new Date(event.created_at).toLocaleString('es-PE')}</span></p>)}</div>{canManage && <form action={updateSaasTicket} className="auth-form finance-form"><input type="hidden" name="ticket_id" value={ticket.id}/><label htmlFor={`ticket-status-${ticket.id}`}>Estado</label><select id={`ticket-status-${ticket.id}`} name="status" defaultValue={ticket.status}>{['open','in_progress','waiting_customer','resolved','closed'].map((status)=><option key={status} value={status}>{status}</option>)}</select><label htmlFor={`ticket-assignee-${ticket.id}`}>Responsable</label><select id={`ticket-assignee-${ticket.id}`} name="assigned_to" defaultValue={ticket.assigned_to}>{assigneeRows.map((person)=><option key={person.user_id} value={person.user_id}>{person.display_name}</option>)}</select><label htmlFor={`ticket-note-${ticket.id}`}>Nota de seguimiento</label><textarea id={`ticket-note-${ticket.id}`} name="note" maxLength={2000}/><button type="submit">Guardar seguimiento</button></form>}</details></article>)}</div>}</section>
+  </section>;
+}

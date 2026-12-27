@@ -1,0 +1,110 @@
+name: CRM quality gates
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      stress_test:
+        description: Run the isolated 10k/100k/50-session fixture
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crm-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.10.0
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@11.21.3
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm audit --audit-level=high
+      - run: npm run build
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.10.0
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@11.21.3
+      - run: npm ci
+      - name: Start isolated Supabase for this job
+        run: npm run db:start
+      - name: Prepare local-only test environment
+        run: npm run db:env
+      - name: Run pgTAP without reset
+        run: npm run test:db
+      - name: Verify database and private Storage restoration
+        run: npm run test:restore:local
+      - name: Stop isolated Supabase
+        if: always()
+        run: npm run db:stop
+
+  isolated-stress:
+    if: github.event_name == 'workflow_dispatch' && inputs.stress_test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.10.0
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@11.21.3
+      - run: npm ci
+      - name: Start disposable Supabase for this job
+        run: npm run db:start
+      - name: Prepare local-only fixture credentials
+        run: npm run db:env
+      - name: Run fictitious local-only stress workload
+        run: npm run test:load:local
+      - name: Stop disposable Supabase
+        if: always()
+        run: npm run db:stop
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.10.0
+          cache: npm
+      - name: Pin npm
+        run: npm install --global npm@11.21.3
+      - run: npm ci
+      - name: Install Chromium
+        run: npm exec -- playwright install --with-deps chromium
+      - name: Start isolated Supabase for this job
+        run: npm run db:start
+      - name: Prepare local-only test environment
+        run: npm run db:env
+      - run: npm run build
+      - run: npm run test:e2e -- --workers=2
+      - name: Stop isolated Supabase
+        if: always()
+        run: npm run db:stop
