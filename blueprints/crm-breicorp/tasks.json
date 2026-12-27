@@ -512,6 +512,6 @@
       "docs/operacion/**",
       ".github/workflows/ci.yml"
     ],
-    "status": "in_progress"
+    "status": "done"
   }
 ]
